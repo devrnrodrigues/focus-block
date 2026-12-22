@@ -6,7 +6,9 @@
   "permissions": [
     "storage",
     "declarativeNetRequest",
-    "tabs"
+    "tabs",
+    "alarms",
+    "offscreen"
   ],
   "background": {
     "service_worker": "service-worker.js",

@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         popup: resolve(import.meta.dirname, 'src/popup/popup.html'),
         blocked: resolve(import.meta.dirname, 'src/blocked/blocked.html'),
+        offscreen: resolve(import.meta.dirname, 'src/offscreen/offscreen.html'),
         'service-worker': resolve(import.meta.dirname, 'src/background/service-worker.js'),
         'youtube-shorts': resolve(import.meta.dirname, 'src/content/youtube-shorts.js'),
         'instagram-reels': resolve(import.meta.dirname, 'src/content/instagram-reels.js'),
