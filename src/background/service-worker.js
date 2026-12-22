@@ -19,6 +19,18 @@ import {
   saveShortsState,
   syncShortsRules,
 } from '../shared/shorts-settings.js';
+import {
+  TIMER_ALARM_NAME,
+  TIMER_STORAGE_KEY,
+  loadTimerState,
+  normalizeTimerState,
+  saveTimerState,
+} from '../shared/timer.js';
+
+const OFFSCREEN_DOCUMENT_PATH = 'offscreen/offscreen.html';
+let offscreenSetup = null;
+let badgeBlinkIntervalId = null;
+let badgeBlinkVisible = false;
 
 let cachedCustomState = { enabled: true, sites: [] };
 let cachedShortsState = {
@@ -193,10 +205,129 @@ function syncShorts(nextState) {
   });
 }
 
+async function ensureOffscreenDocument() {
+  const existingContexts = await chrome.runtime.getContexts({
+    contextTypes: ['OFFSCREEN_DOCUMENT'],
+  });
+
+  if (existingContexts.length > 0) return;
+
+  if (!offscreenSetup) {
+    offscreenSetup = chrome.offscreen
+      .createDocument({
+        url: OFFSCREEN_DOCUMENT_PATH,
+        reasons: ['AUDIO_PLAYBACK'],
+        justification: 'Reproduzir alerta sonoro ao zerar o timer de foco.',
+      })
+      .finally(() => {
+        offscreenSetup = null;
+      });
+  }
+
+  await offscreenSetup;
+}
+
+async function playTimerSound() {
+  try {
+    await ensureOffscreenDocument();
+    await chrome.runtime.sendMessage({ type: 'focusblock:play-timer-sound' });
+  } catch (error) {
+    console.error('Erro ao tocar alerta do timer:', error);
+  }
+}
+
+async function startRingingBadge() {
+  try {
+    await chrome.action.setBadgeBackgroundColor({ color: '#e11d48' });
+    await chrome.action.setBadgeTextColor({ color: '#ffffff' });
+    await chrome.action.setTitle({ title: 'FocusBlock - Timer concluído' });
+    badgeBlinkVisible = true;
+    await chrome.action.setBadgeText({ text: '!' });
+  } catch {
+    return;
+  }
+
+  if (badgeBlinkIntervalId !== null) return;
+
+  badgeBlinkIntervalId = setInterval(() => {
+    badgeBlinkVisible = !badgeBlinkVisible;
+    chrome.action.setBadgeText({ text: badgeBlinkVisible ? '!' : '' }).catch(() => {});
+  }, 600);
+}
+
+async function stopRingingBadge() {
+  if (badgeBlinkIntervalId !== null) {
+    clearInterval(badgeBlinkIntervalId);
+    badgeBlinkIntervalId = null;
+  }
+  badgeBlinkVisible = false;
+  try {
+    await chrome.action.setBadgeText({ text: '' });
+    await chrome.action.setTitle({ title: 'FocusBlock' });
+  } catch {
+    return;
+  }
+}
+
+async function stopTimerSound() {
+  await stopRingingBadge();
+
+  try {
+    await chrome.runtime.sendMessage({ type: 'focusblock:stop-timer-sound' });
+  } catch {
+  }
+
+  try {
+    const existingContexts = await chrome.runtime.getContexts({
+      contextTypes: ['OFFSCREEN_DOCUMENT'],
+    });
+    if (existingContexts.length > 0) {
+      await chrome.offscreen.closeDocument();
+    }
+  } catch {
+  }
+}
+
+async function completeTimer() {
+  const current = await loadTimerState();
+  if (!current.running) return;
+  await saveTimerState({
+    ...current,
+    remainingSeconds: 0,
+    running: false,
+    endTime: null,
+    finished: true,
+    ringing: true,
+  });
+  await startRingingBadge();
+  await playTimerSound();
+}
+
+async function syncTimerAlarm(rawTimerState) {
+  const timerState = rawTimerState ? normalizeTimerState(rawTimerState) : await loadTimerState();
+  await chrome.alarms.clear(TIMER_ALARM_NAME);
+
+  if (timerState.ringing) {
+    await startRingingBadge();
+  } else {
+    await stopTimerSound();
+  }
+
+  if (!timerState.running || !timerState.endTime) return;
+
+  if (timerState.endTime <= Date.now()) {
+    await completeTimer();
+    return;
+  }
+
+  await chrome.alarms.create(TIMER_ALARM_NAME, { when: timerState.endTime });
+}
+
 async function syncAll() {
   return enqueueSync(async () => {
     cachedCustomState = await syncCustomSiteRules();
     cachedShortsState = await syncShortsRules();
+    await syncTimerAlarm();
     await enforceOpenTabs();
   });
 }
@@ -224,6 +355,15 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (SHORTS_STORAGE_KEY in changes) {
     syncShorts(changes[SHORTS_STORAGE_KEY].newValue);
   }
+
+  if (TIMER_STORAGE_KEY in changes) {
+    syncTimerAlarm(changes[TIMER_STORAGE_KEY].newValue);
+  }
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== TIMER_ALARM_NAME) return;
+  completeTimer();
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
@@ -237,6 +377,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === 'focusblock:complete-timer-requested') {
+    completeTimer();
+    return;
+  }
+
+  if (message?.type === 'focusblock:stop-timer-requested') {
+    stopTimerSound();
+    return;
+  }
+
   if (typeof sender.tab?.id !== 'number') return;
 
   const senderUrl = sender.tab.url || '';
