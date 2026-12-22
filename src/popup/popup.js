@@ -84,7 +84,6 @@ const shortsDropdownToggle = document.getElementById('shorts-dropdown-toggle');
 const shortsPanel = document.getElementById('shorts-panel');
 const shortsMasterToggle = document.getElementById('shorts-master-toggle');
 const shortsList = document.getElementById('shorts-list');
-const timerPreset5s = document.getElementById('timer-preset-5s');
 const timerPreset2h = document.getElementById('timer-preset-2h');
 const timerMinutesInput = document.getElementById('timer-minutes-input');
 const timerDisplay = document.getElementById('timer-display');
@@ -367,7 +366,7 @@ function syncTimerInterval() {
 }
 
 async function setTimerDuration(seconds) {
-  const durationSeconds = Math.min(720 * 60, Math.max(1, Math.round(seconds)));
+  const durationSeconds = Math.min(720 * 60, Math.max(60, Math.round(seconds)));
   state.timer = {
     durationSeconds,
     remainingSeconds: durationSeconds,
@@ -467,10 +466,6 @@ siteInput.addEventListener('input', () => {
   if (!siteError.classList.contains('hidden')) {
     showSiteError('');
   }
-});
-
-timerPreset5s.addEventListener('click', async () => {
-  await setTimerDuration(5);
 });
 
 timerPreset2h.addEventListener('click', async () => {

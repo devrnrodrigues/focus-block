@@ -15,7 +15,7 @@ export function normalizeTimerState(rawState) {
   }
 
   const durationSeconds =
-    Number.isFinite(rawState.durationSeconds) && rawState.durationSeconds >= 1
+    Number.isFinite(rawState.durationSeconds) && rawState.durationSeconds >= 60
       ? Math.round(rawState.durationSeconds)
       : DEFAULT_DURATION_SECONDS;
 
