@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Site bloqueado — FocusBlock</title>
+  </head>
+  <body class="min-h-screen bg-white text-zinc-900 antialiased flex items-center justify-center p-6">
+    <main class="max-w-sm w-full flex flex-col items-center text-center gap-4">
+      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+        <i data-lucide="shield-check" class="h-6 w-6"></i>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <h1 class="text-lg font-semibold tracking-tight text-zinc-900">Site bloqueado</h1>
+        <p class="text-sm text-zinc-500">
+          O acesso a <span id="blocked-site" class="font-medium text-zinc-900"></span> foi bloqueado pelo FocusBlock.
+        </p>
+        <p id="motivation-phrase" class="pt-1 text-sm font-semibold uppercase tracking-wider text-emerald-600"></p>
+      </div>
+      <p class="text-xs text-zinc-400">Volte ao foco e feche esta aba.</p>
+    </main>
+
+    <script type="module" src="./blocked.js"></script>
+  </body>
+</html>
