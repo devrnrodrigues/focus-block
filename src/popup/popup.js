@@ -6,6 +6,11 @@ import {
   Trash2,
   Sun,
   Moon,
+  ChevronDown,
+  Play,
+  Pause,
+  RotateCcw,
+  Square,
 } from 'lucide';
 import {
   parseAndValidateDomain,
@@ -16,6 +21,20 @@ import {
   loadShortsState,
   saveShortsState,
 } from '../shared/shorts-settings.js';
+import {
+  applyThemeToDocument,
+  loadTheme,
+  saveTheme,
+} from '../shared/theme.js';
+import {
+  DEFAULT_DURATION_SECONDS,
+  TIMER_STORAGE_KEY,
+  formatDuration,
+  getRemainingSeconds,
+  loadTimerState,
+  normalizeTimerState,
+  saveTimerState,
+} from '../shared/timer.js';
 
 const iconMap = {
   ShieldCheck,
@@ -23,33 +42,56 @@ const iconMap = {
   Trash2,
   Sun,
   Moon,
+  ChevronDown,
+  Play,
+  Pause,
+  RotateCcw,
+  Square,
 };
+
+let timerIntervalId = null;
 
 const state = {
   theme: 'light',
   sitesEnabled: true,
   sites: [],
   shortsEnabled: true,
+  shortsOpen: false,
   shorts: [
     { id: 'youtube-shorts', label: 'YouTube Shorts', blocked: false },
     { id: 'instagram-reels', label: 'Instagram Reels', blocked: false },
     { id: 'facebook-reels', label: 'Facebook Reels', blocked: false },
   ],
+  timer: {
+    durationSeconds: DEFAULT_DURATION_SECONDS,
+    remainingSeconds: DEFAULT_DURATION_SECONDS,
+    running: false,
+    endTime: null,
+    finished: false,
+    ringing: false,
+  },
 };
 
-const root = document.documentElement;
 const themeToggle = document.getElementById('theme-toggle');
 const themeIcon = document.getElementById('theme-icon');
-const globalStatus = document.getElementById('global-status');
 const sitesSummary = document.getElementById('sites-summary');
 const sitesMasterToggle = document.getElementById('sites-master-toggle');
 const sitesList = document.getElementById('sites-list');
 const addSiteForm = document.getElementById('add-site-form');
 const siteInput = document.getElementById('site-input');
 const siteError = document.getElementById('site-error');
-const shortsSummary = document.getElementById('shorts-summary');
+const shortsDropdownToggle = document.getElementById('shorts-dropdown-toggle');
+const shortsPanel = document.getElementById('shorts-panel');
 const shortsMasterToggle = document.getElementById('shorts-master-toggle');
 const shortsList = document.getElementById('shorts-list');
+const timerPreset5s = document.getElementById('timer-preset-5s');
+const timerPreset2h = document.getElementById('timer-preset-2h');
+const timerMinutesInput = document.getElementById('timer-minutes-input');
+const timerDisplay = document.getElementById('timer-display');
+const timerFinishedLabel = document.getElementById('timer-finished-label');
+const timerStop = document.getElementById('timer-stop');
+const timerToggle = document.getElementById('timer-toggle');
+const timerReset = document.getElementById('timer-reset');
 
 function refreshIcons() {
   createIcons({ icons: iconMap });
@@ -57,7 +99,7 @@ function refreshIcons() {
 
 function applyTheme() {
   const isDark = state.theme === 'dark';
-  root.classList.toggle('dark', isDark);
+  applyThemeToDocument(state.theme);
   themeIcon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
   themeToggle.setAttribute(
     'aria-label',
@@ -197,31 +239,6 @@ async function persistShorts() {
   });
 }
 
-function renderGlobalStatus() {
-  const activeSites = state.sitesEnabled ? state.sites.filter((item) => item.blocked).length : 0;
-  const activeShorts = state.shortsEnabled ? state.shorts.filter((item) => item.blocked).length : 0;
-  const totalActive = activeSites + activeShorts;
-
-  globalStatus.className =
-    totalActive > 0
-      ? 'inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 transition-colors duration-200 dark:text-emerald-400'
-      : 'inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 transition-colors duration-200 dark:text-zinc-500';
-
-  let dot = globalStatus.querySelector('.global-dot');
-  let text = globalStatus.querySelector('.global-text');
-  if (!dot || !text) {
-    globalStatus.innerHTML = '';
-    dot = document.createElement('span');
-    dot.className = 'global-dot h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200';
-    text = document.createElement('span');
-    text.className = 'global-text';
-    globalStatus.append(dot, text);
-  }
-
-  updateStatusDot(dot, totalActive > 0);
-  text.textContent = totalActive > 0 ? `${totalActive} bloqueado${totalActive > 1 ? 's' : ''}` : 'Desbloqueado';
-}
-
 function syncSitesList() {
   if (state.sites.length === 0) {
     sitesList.innerHTML = '';
@@ -296,9 +313,75 @@ function syncShortsList() {
   });
 }
 
-function updateUI() {
-  renderGlobalStatus();
+function renderTimer() {
+  const remaining = getRemainingSeconds(state.timer);
+  const isRinging = Boolean(state.timer.ringing);
+  timerDisplay.textContent = formatDuration(remaining);
+  timerDisplay.classList.toggle('text-emerald-600', state.timer.running);
+  timerDisplay.classList.toggle('dark:text-emerald-400', state.timer.running);
+  timerDisplay.classList.toggle('text-rose-600', isRinging);
+  timerDisplay.classList.toggle('dark:text-rose-400', isRinging);
+  timerDisplay.classList.toggle('animate-pulse', isRinging);
+  timerDisplay.classList.toggle('text-zinc-900', !state.timer.running && !isRinging);
+  timerDisplay.classList.toggle('dark:text-zinc-100', !state.timer.running && !isRinging);
+  timerFinishedLabel.classList.toggle('hidden', !state.timer.finished);
 
+  timerStop.classList.toggle('hidden', !isRinging);
+  timerStop.classList.toggle('inline-flex', isRinging);
+  timerToggle.classList.toggle('hidden', isRinging);
+  timerToggle.classList.toggle('inline-flex', !isRinging);
+
+  const minutes = Math.max(1, Math.round(state.timer.durationSeconds / 60));
+  if (document.activeElement !== timerMinutesInput) {
+    timerMinutesInput.value = String(minutes);
+  }
+  timerMinutesInput.disabled = state.timer.running;
+  timerMinutesInput.classList.toggle('opacity-50', state.timer.running);
+
+  timerToggle.setAttribute('aria-label', state.timer.running ? 'Pausar timer' : 'Iniciar timer');
+  const toggleIcon = document.getElementById('timer-toggle-icon');
+  if (toggleIcon) {
+    toggleIcon.setAttribute('data-lucide', state.timer.running ? 'pause' : 'play');
+    refreshIcons();
+  }
+}
+
+function stopTimerInterval() {
+  if (timerIntervalId !== null) {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
+}
+
+function syncTimerInterval() {
+  stopTimerInterval();
+  if (!state.timer.running) return;
+  timerIntervalId = setInterval(() => {
+    const remaining = getRemainingSeconds(state.timer);
+    timerDisplay.textContent = formatDuration(remaining);
+    if (remaining <= 0) {
+      stopTimerInterval();
+      chrome.runtime.sendMessage({ type: 'focusblock:complete-timer-requested' }).catch(() => {});
+    }
+  }, 500);
+}
+
+async function setTimerDuration(seconds) {
+  const durationSeconds = Math.min(720 * 60, Math.max(1, Math.round(seconds)));
+  state.timer = {
+    durationSeconds,
+    remainingSeconds: durationSeconds,
+    running: false,
+    endTime: null,
+    finished: false,
+    ringing: false,
+  };
+  syncTimerInterval();
+  renderTimer();
+  await saveTimerState(state.timer);
+}
+
+function updateUI() {
   setToggleVisual(sitesMasterToggle, state.sitesEnabled, true);
   sitesList.classList.toggle('opacity-45', !state.sitesEnabled);
   const blockedSites = state.sites.filter((site) => site.blocked).length;
@@ -309,16 +392,24 @@ function updateUI() {
 
   setToggleVisual(shortsMasterToggle, state.shortsEnabled, true);
   shortsList.classList.toggle('opacity-45', !state.shortsEnabled);
-  const blockedShorts = state.shorts.filter((item) => item.blocked).length;
-  shortsSummary.textContent = state.shortsEnabled
-    ? `${blockedShorts} de ${state.shorts.length} bloqueado${blockedShorts !== 1 ? 's' : ''}`
-    : 'Desativado';
+  shortsPanel.classList.toggle('grid-rows-[1fr]', state.shortsOpen);
+  shortsPanel.classList.toggle('grid-rows-[0fr]', !state.shortsOpen);
+  shortsPanel.classList.toggle('opacity-100', state.shortsOpen);
+  shortsPanel.classList.toggle('opacity-0', !state.shortsOpen);
+  shortsPanel.setAttribute('aria-hidden', String(!state.shortsOpen));
+  shortsDropdownToggle.setAttribute('aria-expanded', String(state.shortsOpen));
+  const shortsChevron = document.getElementById('shorts-chevron');
+  if (shortsChevron) {
+    shortsChevron.classList.toggle('rotate-180', state.shortsOpen);
+  }
   syncShortsList();
+  renderTimer();
 }
 
-themeToggle.addEventListener('click', () => {
+themeToggle.addEventListener('click', async () => {
   state.theme = state.theme === 'light' ? 'dark' : 'light';
   applyTheme();
+  await saveTheme(state.theme);
 });
 
 sitesMasterToggle.addEventListener('click', async () => {
@@ -327,8 +418,17 @@ sitesMasterToggle.addEventListener('click', async () => {
   await persistCustomSites();
 });
 
+shortsDropdownToggle.addEventListener('click', () => {
+  state.shortsOpen = !state.shortsOpen;
+  updateUI();
+});
+
 shortsMasterToggle.addEventListener('click', async () => {
-  state.shortsEnabled = !state.shortsEnabled;
+  const nextEnabled = !state.shortsEnabled;
+  state.shortsEnabled = nextEnabled;
+  state.shorts.forEach((item) => {
+    item.blocked = nextEnabled;
+  });
   updateUI();
   await persistShorts();
 });
@@ -369,12 +469,85 @@ siteInput.addEventListener('input', () => {
   }
 });
 
+timerPreset5s.addEventListener('click', async () => {
+  await setTimerDuration(5);
+});
+
+timerPreset2h.addEventListener('click', async () => {
+  await setTimerDuration(DEFAULT_DURATION_SECONDS);
+});
+
+timerMinutesInput.addEventListener('change', async () => {
+  const parsed = Number.parseInt(timerMinutesInput.value, 10);
+  if (!Number.isFinite(parsed)) {
+    renderTimer();
+    return;
+  }
+  const clamped = Math.min(720, Math.max(1, parsed));
+  await setTimerDuration(clamped * 60);
+});
+
+async function stopTimerAlarm() {
+  chrome.runtime.sendMessage({ type: 'focusblock:stop-timer-sound' }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'focusblock:stop-timer-requested' }).catch(() => {});
+  await setTimerDuration(state.timer.durationSeconds);
+}
+
+timerStop.addEventListener('click', async () => {
+  await stopTimerAlarm();
+});
+
+timerToggle.addEventListener('click', async () => {
+  if (state.timer.running) {
+    const remainingSeconds = getRemainingSeconds(state.timer);
+    state.timer = {
+      ...state.timer,
+      remainingSeconds,
+      running: false,
+      endTime: null,
+      finished: false,
+      ringing: false,
+    };
+  } else {
+    const baseSeconds =
+      getRemainingSeconds(state.timer) > 0
+        ? getRemainingSeconds(state.timer)
+        : state.timer.durationSeconds;
+    state.timer = {
+      ...state.timer,
+      remainingSeconds: baseSeconds,
+      running: true,
+      endTime: Date.now() + baseSeconds * 1000,
+      finished: false,
+      ringing: false,
+    };
+  }
+
+  syncTimerInterval();
+  renderTimer();
+  await saveTimerState(state.timer);
+});
+
+timerReset.addEventListener('click', async () => {
+  await stopTimerAlarm();
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !(TIMER_STORAGE_KEY in changes)) return;
+  state.timer = normalizeTimerState(changes[TIMER_STORAGE_KEY].newValue);
+  syncTimerInterval();
+  renderTimer();
+});
+
 async function init() {
-  applyTheme();
-  const [savedCustom, savedShorts] = await Promise.all([
+  const [savedTheme, savedCustom, savedShorts, savedTimer] = await Promise.all([
+    loadTheme(),
     loadCustomSitesState(),
     loadShortsState(),
+    loadTimerState(),
   ]);
+  state.theme = savedTheme;
+  applyTheme();
   state.sitesEnabled = savedCustom.enabled;
   state.sites = savedCustom.sites;
   state.shortsEnabled = savedShorts.enabled;
@@ -382,6 +555,8 @@ async function init() {
     ...item,
     blocked: Boolean(savedShorts.items[item.id]),
   }));
+  state.timer = savedTimer;
+  syncTimerInterval();
   updateUI();
 }
 

@@ -13,7 +13,6 @@
           <h1 class="text-[15px] font-semibold tracking-tight">FocusBlock</h1>
         </div>
         <div class="flex items-center gap-2.5">
-          <span id="global-status" class="text-[11px] font-medium"></span>
           <button
             id="theme-toggle"
             type="button"
@@ -70,27 +69,114 @@
 
       <hr class="border-zinc-100 dark:border-zinc-800/80" />
 
-      <section class="flex flex-col gap-2.5">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Vídeos curtos</h2>
-            <p id="shorts-summary" class="text-[11px] text-zinc-500 dark:text-zinc-400"></p>
+      <section class="flex flex-col">
+        <button
+          id="shorts-dropdown-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="shorts-panel"
+          class="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold tracking-tight text-zinc-900 transition hover:text-zinc-600 cursor-pointer dark:text-zinc-100 dark:hover:text-zinc-300"
+        >
+          <span>Vídeos curtos</span>
+          <i id="shorts-chevron" data-lucide="chevron-down" class="h-4 w-4 text-zinc-400 transition-transform duration-200 ease-in-out dark:text-zinc-500"></i>
+        </button>
+
+        <div
+          id="shorts-panel"
+          aria-hidden="true"
+          class="grid grid-rows-[0fr] opacity-0 transition-all duration-200 ease-in-out"
+        >
+          <div class="overflow-hidden">
+            <div class="pt-2.5 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+                <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Bloquear todos</span>
+                <button
+                  id="shorts-master-toggle"
+                  type="button"
+                  role="switch"
+                  aria-label="Ativar ou desativar bloqueio de vídeos curtos"
+                  class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                >
+                  <span class="toggle-thumb inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out"></span>
+                </button>
+              </div>
+              <ul
+                id="shorts-list"
+                class="flex flex-col divide-y divide-zinc-100 transition-opacity dark:divide-zinc-800/80"
+              ></ul>
+            </div>
           </div>
-          <button
-            id="shorts-master-toggle"
-            type="button"
-            role="switch"
-            aria-label="Ativar ou desativar bloqueio de vídeos curtos"
-            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          >
-            <span class="toggle-thumb inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out"></span>
-          </button>
+        </div>
+      </section>
+
+      <hr class="border-zinc-100 dark:border-zinc-800/80" />
+
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Timer</h2>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="timer-preset-5s"
+              type="button"
+              class="inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 cursor-pointer dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            >
+              5s
+            </button>
+            <button
+              id="timer-preset-2h"
+              type="button"
+              class="inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 cursor-pointer dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            >
+              2h
+            </button>
+            <label class="inline-flex h-6 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 transition focus-within:border-zinc-400 focus-within:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:border-zinc-600 dark:focus-within:bg-zinc-900">
+              <input
+                id="timer-minutes-input"
+                type="number"
+                min="1"
+                max="720"
+                value="120"
+                aria-label="Minutos do timer"
+                class="no-spinner w-8 bg-transparent text-right text-[11px] font-medium tabular-nums text-zinc-900 focus:outline-none disabled:cursor-not-allowed dark:text-zinc-100"
+              />
+              <span class="text-[10px] text-zinc-400 select-none dark:text-zinc-500">min</span>
+            </label>
+          </div>
         </div>
 
-        <ul
-          id="shorts-list"
-          class="flex flex-col divide-y divide-zinc-100 transition-opacity dark:divide-zinc-800/80"
-        ></ul>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="timer-display" class="text-xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100">02:00:00</span>
+            <span id="timer-finished-label" class="hidden text-[10px] font-medium text-emerald-600 dark:text-emerald-400">Concluído</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="timer-stop"
+              type="button"
+              aria-label="Parar alerta do timer"
+              class="hidden h-7 items-center gap-1 rounded-lg bg-rose-600 px-2.5 text-[11px] font-medium text-white transition hover:bg-rose-500 active:scale-95 cursor-pointer dark:bg-rose-500 dark:hover:bg-rose-400"
+            >
+              <i data-lucide="square" class="h-3 w-3"></i>
+              <span>Parar</span>
+            </button>
+            <button
+              id="timer-toggle"
+              type="button"
+              aria-label="Iniciar timer"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-700 active:scale-95 cursor-pointer dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            >
+              <i id="timer-toggle-icon" data-lucide="play" class="h-3.5 w-3.5"></i>
+            </button>
+            <button
+              id="timer-reset"
+              type="button"
+              aria-label="Resetar timer"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 active:scale-95 cursor-pointer dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </div>
       </section>
 
       <p class="text-center text-[10px] text-zinc-400 dark:text-zinc-500">
