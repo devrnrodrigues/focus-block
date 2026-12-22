@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FocusBlock</title>
+  </head>
+  <body class="w-[340px] bg-white text-zinc-900 antialiased transition-colors dark:bg-zinc-950 dark:text-zinc-100">
+    <main class="px-5 py-4 flex flex-col gap-5">
+      <header class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="h-5 w-5 text-emerald-600 dark:text-emerald-400"></i>
+          <h1 class="text-[15px] font-semibold tracking-tight">FocusBlock</h1>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span id="global-status" class="text-[11px] font-medium"></span>
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-label="Alternar tema claro e escuro"
+            class="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            <i id="theme-icon" data-lucide="moon" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Sites personalizados</h2>
+            <p id="sites-summary" class="text-[11px] text-zinc-500 dark:text-zinc-400"></p>
+          </div>
+          <button
+            id="sites-master-toggle"
+            type="button"
+            role="switch"
+            aria-label="Ativar ou desativar bloqueio de sites personalizados"
+            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <span class="toggle-thumb inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out"></span>
+          </button>
+        </div>
+
+        <form id="add-site-form" class="flex flex-col gap-1" novalidate>
+          <div class="flex items-center gap-2">
+            <input
+              id="site-input"
+              type="text"
+              placeholder="Adicionar site"
+              autocomplete="off"
+              class="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 dark:focus:bg-zinc-900"
+            />
+            <button
+              type="submit"
+              aria-label="Adicionar site"
+              class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-700 active:scale-95 cursor-pointer dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            >
+              <i data-lucide="plus" class="h-4 w-4"></i>
+            </button>
+          </div>
+          <p id="site-error" class="hidden text-[11px] text-rose-600 dark:text-rose-400"></p>
+        </form>
+
+        <ul
+          id="sites-list"
+          class="no-scrollbar flex max-h-[156px] flex-col divide-y divide-zinc-100 overflow-y-auto transition-opacity dark:divide-zinc-800/80"
+        ></ul>
+      </section>
+
+      <hr class="border-zinc-100 dark:border-zinc-800/80" />
+
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Vídeos curtos</h2>
+            <p id="shorts-summary" class="text-[11px] text-zinc-500 dark:text-zinc-400"></p>
+          </div>
+          <button
+            id="shorts-master-toggle"
+            type="button"
+            role="switch"
+            aria-label="Ativar ou desativar bloqueio de vídeos curtos"
+            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <span class="toggle-thumb inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out"></span>
+          </button>
+        </div>
+
+        <ul
+          id="shorts-list"
+          class="flex flex-col divide-y divide-zinc-100 transition-opacity dark:divide-zinc-800/80"
+        ></ul>
+      </section>
+
+      <p class="text-center text-[10px] text-zinc-400 dark:text-zinc-500">
+        Configurações salvas localmente no navegador.
+      </p>
+    </main>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>
