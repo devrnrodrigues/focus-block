@@ -1,5 +1,10 @@
 import '../popup/popup.css';
 import { createIcons, ShieldCheck } from 'lucide';
+import {
+  THEME_STORAGE_KEY,
+  applyThemeToDocument,
+  loadTheme,
+} from '../shared/theme.js';
 
 createIcons({
   icons: {
@@ -48,3 +53,10 @@ if (phraseEl) {
   const randomIndex = Math.floor(Math.random() * MOTIVATIONAL_PHRASES.length);
   phraseEl.textContent = MOTIVATIONAL_PHRASES[randomIndex];
 }
+
+loadTheme().then(applyThemeToDocument);
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !(THEME_STORAGE_KEY in changes)) return;
+  applyThemeToDocument(changes[THEME_STORAGE_KEY].newValue);
+});
