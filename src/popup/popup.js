@@ -30,6 +30,7 @@ import {
   DEFAULT_DURATION_SECONDS,
   TIMER_STORAGE_KEY,
   formatDuration,
+  getOvertimeSeconds,
   getRemainingSeconds,
   loadTimerState,
   normalizeTimerState,
@@ -49,11 +50,14 @@ const iconMap = {
   Square,
 };
 
+const MAX_VISIBLE_SITES = 8;
+
 let timerIntervalId = null;
 
 const state = {
   theme: 'light',
   sitesEnabled: true,
+  sitesExpanded: false,
   sites: [],
   shortsEnabled: true,
   shortsOpen: false,
@@ -69,6 +73,7 @@ const state = {
     endTime: null,
     finished: false,
     ringing: false,
+    overtimeStartTime: null,
   },
 };
 
@@ -77,6 +82,9 @@ const themeIcon = document.getElementById('theme-icon');
 const sitesSummary = document.getElementById('sites-summary');
 const sitesMasterToggle = document.getElementById('sites-master-toggle');
 const sitesList = document.getElementById('sites-list');
+const sitesToggleMore = document.getElementById('sites-toggle-more');
+const sitesToggleMoreLabel = document.getElementById('sites-toggle-more-label');
+const sitesToggleMoreChevron = document.getElementById('sites-toggle-more-chevron');
 const addSiteForm = document.getElementById('add-site-form');
 const siteInput = document.getElementById('site-input');
 const siteError = document.getElementById('site-error');
@@ -84,10 +92,11 @@ const shortsDropdownToggle = document.getElementById('shorts-dropdown-toggle');
 const shortsPanel = document.getElementById('shorts-panel');
 const shortsMasterToggle = document.getElementById('shorts-master-toggle');
 const shortsList = document.getElementById('shorts-list');
-const timerPreset2h = document.getElementById('timer-preset-2h');
+const timerPresetButtons = document.querySelectorAll('[data-timer-preset]');
 const timerMinutesInput = document.getElementById('timer-minutes-input');
 const timerDisplay = document.getElementById('timer-display');
 const timerFinishedLabel = document.getElementById('timer-finished-label');
+const timerOvertimeDisplay = document.getElementById('timer-overtime-display');
 const timerStop = document.getElementById('timer-stop');
 const timerToggle = document.getElementById('timer-toggle');
 const timerReset = document.getElementById('timer-reset');
@@ -292,6 +301,32 @@ function syncSitesList() {
   if (addedIcons) refreshIcons();
 }
 
+function updateSitesToggleMore() {
+  const hiddenCount = state.sites.length - MAX_VISIBLE_SITES;
+  const hasMore = hiddenCount > 0;
+  if (!hasMore) {
+    state.sitesExpanded = false;
+  }
+
+  sitesList.classList.toggle('max-h-[296px]', !state.sitesExpanded);
+  sitesList.classList.toggle('max-h-[420px]', state.sitesExpanded);
+
+  const isScrolledDown = sitesList.scrollTop > 4;
+  const showButton = hasMore && (state.sitesExpanded || !isScrolledDown);
+
+  sitesToggleMore.classList.toggle('hidden', !showButton);
+  sitesToggleMore.classList.toggle('inline-flex', showButton);
+  sitesToggleMore.setAttribute('aria-expanded', String(state.sitesExpanded));
+
+  if (hasMore) {
+    const label = hiddenCount === 1 ? 'item' : 'itens';
+    sitesToggleMoreLabel.textContent = state.sitesExpanded
+      ? 'Ver menos'
+      : `Ver mais (${hiddenCount} ${label})`;
+    sitesToggleMoreChevron.classList.toggle('rotate-180', state.sitesExpanded);
+  }
+}
+
 function syncShortsList() {
   state.shorts.forEach((shortItem) => {
     let row = shortsList.querySelector(`li[data-id="${shortItem.id}"]`);
@@ -325,6 +360,12 @@ function renderTimer() {
   timerDisplay.classList.toggle('dark:text-zinc-100', !state.timer.running && !isRinging);
   timerFinishedLabel.classList.toggle('hidden', !state.timer.finished);
 
+  const showOvertime = Boolean(state.timer.finished && state.timer.overtimeStartTime);
+  timerOvertimeDisplay.classList.toggle('hidden', !showOvertime);
+  if (showOvertime) {
+    timerOvertimeDisplay.textContent = `+${formatDuration(getOvertimeSeconds(state.timer))}`;
+  }
+
   timerStop.classList.toggle('hidden', !isRinging);
   timerStop.classList.toggle('inline-flex', isRinging);
   timerToggle.classList.toggle('hidden', isRinging);
@@ -354,15 +395,23 @@ function stopTimerInterval() {
 
 function syncTimerInterval() {
   stopTimerInterval();
-  if (!state.timer.running) return;
-  timerIntervalId = setInterval(() => {
-    const remaining = getRemainingSeconds(state.timer);
-    timerDisplay.textContent = formatDuration(remaining);
-    if (remaining <= 0) {
-      stopTimerInterval();
-      chrome.runtime.sendMessage({ type: 'focusblock:complete-timer-requested' }).catch(() => {});
-    }
-  }, 500);
+  if (state.timer.running) {
+    timerIntervalId = setInterval(() => {
+      const remaining = getRemainingSeconds(state.timer);
+      timerDisplay.textContent = formatDuration(remaining);
+      if (remaining <= 0) {
+        stopTimerInterval();
+        chrome.runtime.sendMessage({ type: 'focusblock:complete-timer-requested' }).catch(() => {});
+      }
+    }, 500);
+    return;
+  }
+
+  if (state.timer.finished && state.timer.overtimeStartTime) {
+    timerIntervalId = setInterval(() => {
+      timerOvertimeDisplay.textContent = `+${formatDuration(getOvertimeSeconds(state.timer))}`;
+    }, 500);
+  }
 }
 
 async function setTimerDuration(seconds) {
@@ -374,6 +423,7 @@ async function setTimerDuration(seconds) {
     endTime: null,
     finished: false,
     ringing: false,
+    overtimeStartTime: null,
   };
   syncTimerInterval();
   renderTimer();
@@ -387,6 +437,7 @@ function updateUI() {
   sitesSummary.textContent = state.sitesEnabled
     ? `${blockedSites} de ${state.sites.length} bloqueado${blockedSites !== 1 ? 's' : ''}`
     : 'Desativado';
+  updateSitesToggleMore();
   syncSitesList();
 
   setToggleVisual(shortsMasterToggle, state.shortsEnabled, true);
@@ -415,6 +466,18 @@ sitesMasterToggle.addEventListener('click', async () => {
   state.sitesEnabled = !state.sitesEnabled;
   updateUI();
   await persistCustomSites();
+});
+
+sitesToggleMore.addEventListener('click', () => {
+  state.sitesExpanded = !state.sitesExpanded;
+  if (!state.sitesExpanded) {
+    sitesList.scrollTop = 0;
+  }
+  updateUI();
+});
+
+sitesList.addEventListener('scroll', () => {
+  updateSitesToggleMore();
 });
 
 shortsDropdownToggle.addEventListener('click', () => {
@@ -468,8 +531,12 @@ siteInput.addEventListener('input', () => {
   }
 });
 
-timerPreset2h.addEventListener('click', async () => {
-  await setTimerDuration(DEFAULT_DURATION_SECONDS);
+timerPresetButtons.forEach((button) => {
+  button.addEventListener('click', async () => {
+    const minutes = Number.parseInt(button.dataset.timerPreset, 10);
+    if (!Number.isFinite(minutes)) return;
+    await setTimerDuration(minutes * 60);
+  });
 });
 
 timerMinutesInput.addEventListener('change', async () => {
@@ -502,6 +569,7 @@ timerToggle.addEventListener('click', async () => {
       endTime: null,
       finished: false,
       ringing: false,
+      overtimeStartTime: null,
     };
   } else {
     const baseSeconds =
@@ -515,6 +583,7 @@ timerToggle.addEventListener('click', async () => {
       endTime: Date.now() + baseSeconds * 1000,
       finished: false,
       ringing: false,
+      overtimeStartTime: null,
     };
   }
 
