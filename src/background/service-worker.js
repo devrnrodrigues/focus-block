@@ -291,6 +291,9 @@ async function stopTimerSound() {
 async function completeTimer() {
   const current = await loadTimerState();
   if (!current.running) return;
+  const now = Date.now();
+  const overtimeStartTime =
+    Number.isFinite(current.endTime) && current.endTime <= now ? current.endTime : now;
   await saveTimerState({
     ...current,
     remainingSeconds: 0,
@@ -298,6 +301,7 @@ async function completeTimer() {
     endTime: null,
     finished: true,
     ringing: true,
+    overtimeStartTime,
   });
   await startRingingBadge();
   await playTimerSound();
