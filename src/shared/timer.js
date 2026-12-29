@@ -11,6 +11,7 @@ export function normalizeTimerState(rawState) {
       endTime: null,
       finished: false,
       ringing: false,
+      overtimeStartTime: null,
     };
   }
 
@@ -27,6 +28,8 @@ export function normalizeTimerState(rawState) {
       : durationSeconds;
   const finished = !running && Boolean(rawState.finished);
   const ringing = !running && Boolean(rawState.ringing);
+  const overtimeStartTime =
+    finished && Number.isFinite(rawState.overtimeStartTime) ? rawState.overtimeStartTime : null;
 
   return {
     durationSeconds,
@@ -35,7 +38,15 @@ export function normalizeTimerState(rawState) {
     endTime,
     finished,
     ringing,
+    overtimeStartTime,
   };
+}
+
+export function getOvertimeSeconds(timerState, now = Date.now()) {
+  if (!timerState.finished || !timerState.overtimeStartTime) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((now - timerState.overtimeStartTime) / 1000));
 }
 
 export function getRemainingSeconds(timerState, now = Date.now()) {
